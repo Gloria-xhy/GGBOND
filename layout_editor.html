@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Layout Box Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background: #1a1a2e;
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #00d9ff;
+        }
+        .toolbar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar button {
+            padding: 10px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            transition: all 0.3s;
+        }
+        .toolbar button:hover {
+            transform: translateY(-2px);
+        }
+        #addBox {
+            background: #4CAF50;
+            color: white;
+        }
+        #deleteBox {
+            background: #f44336;
+            color: white;
+        }
+        #saveJson {
+            background: #2196F3;
+            color: white;
+        }
+        #loadJson, #loadImage {
+            background: #9C27B0;
+            color: white;
+        }
+        .toolbar input[type="file"] {
+            display: none;
+        }
+        .toolbar label {
+            padding: 10px 20px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background: #FF9800;
+            color: white;
+            transition: all 0.3s;
+        }
+        .toolbar label:hover {
+            transform: translateY(-2px);
+        }
+        .main-area {
+            display: flex;
+            gap: 20px;
+        }
+        .canvas-container {
+            flex: 1;
+            position: relative;
+            background: #16213e;
+            border-radius: 10px;
+            overflow: hidden;
+            min-height: 500px;
+        }
+        #canvas {
+            display: block;
+            cursor: crosshair;
+        }
+        .sidebar {
+            width: 350px;
+            background: #16213e;
+            border-radius: 10px;
+            padding: 15px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .sidebar h3 {
+            color: #00d9ff;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 10px;
+        }
+        .box-item {
+            background: #0f3460;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .box-item:hover, .box-item.selected {
+            background: #1a5f7a;
+            border-left: 3px solid #00d9ff;
+        }
+        .box-item .label {
+            font-weight: bold;
+            color: #00d9ff;
+        }
+        .box-item .coords {
+            font-size: 12px;
+            color: #aaa;
+            margin-top: 5px;
+        }
+        .box-item input {
+            width: 100%;
+            padding: 5px;
+            margin-top: 5px;
+            border: 1px solid #333;
+            border-radius: 3px;
+            background: #1a1a2e;
+            color: #fff;
+        }
+        .box-item .delete-btn {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            float: right;
+            font-size: 12px;
+        }
+        .instructions {
+            background: #0f3460;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 13px;
+        }
+        .instructions h4 {
+            color: #00d9ff;
+            margin-bottom: 10px;
+        }
+        .instructions ul {
+            padding-left: 20px;
+        }
+        .instructions li {
+            margin-bottom: 5px;
+        }
+        #jsonOutput {
+            width: 100%;
+            height: 150px;
+            background: #0f3460;
+            color: #0f0;
+            border: 1px solid #333;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Layout Box Editor</h1>
+        
+        <div class="toolbar">
+            <button id="addBox">➕ 添加框</button>
+            <button id="deleteBox">🗑️ 删除选中</button>
+            <button id="saveJson">💾 保存JSON</button>
+            <label for="jsonFile">📂 加载JSON</label>
+            <input type="file" id="jsonFile" accept=".json">
+            <label for="imageFile">🖼️ 加载图片</label>
+            <input type="file" id="imageFile" accept="image/*">
+        </div>
+
+        <div class="main-area">
+            <div class="canvas-container">
+                <canvas id="canvas"></canvas>
+            </div>
+            <div class="sidebar">
+                <h3>📦 框列表</h3>
+                <div id="boxList"></div>
+                
+                <div class="instructions">
+                    <h4>📖 使用说明</h4>
+                    <ul>
+                        <li><strong>拖拽移动</strong>：点击框内部拖动</li>
+                        <li><strong>调整大小</strong>：拖动框的四个角或四条边</li>
+                        <li><strong>选择框</strong>：点击框或列表项</li>
+                        <li><strong>删除框</strong>：选中后按 Delete 或点击删除按钮</li>
+                        <li><strong>添加框</strong>：点击"添加框"按钮</li>
+                    </ul>
+                </div>
+                
+                <h3 style="margin-top:15px;">📄 JSON 输出</h3>
+                <textarea id="jsonOutput" readonly></textarea>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let boxes = [];
+        let selectedBox = null;
+        let isDragging = false;
+        let isResizing = false;
+        let resizeHandle = null;
+        let dragOffset = { x: 0, y: 0 };
+        let backgroundImage = null;
+        let categoriesMap = {};
+        
+        const HANDLE_SIZE = 10;
+        const COLORS = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F'];
+        
+        // Initialize canvas
+        function initCanvas() {
+            canvas.width = 800;
+            canvas.height = 600;
+            draw();
+        }
+        
+        // Draw everything
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Draw background image
+            if (backgroundImage) {
+                ctx.drawImage(backgroundImage, 0, 0, canvas.width, canvas.height);
+            } else {
+                ctx.fillStyle = '#2a2a4a';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#666';
+                ctx.font = '20px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('加载图片或直接开始编辑', canvas.width/2, canvas.height/2);
+            }
+            
+            // Draw boxes
+            boxes.forEach((box, index) => {
+                const color = COLORS[index % COLORS.length];
+                const isSelected = box === selectedBox;
+                
+                // Draw box
+                ctx.strokeStyle = color;
+                ctx.lineWidth = isSelected ? 3 : 2;
+                ctx.strokeRect(box.x, box.y, box.width, box.height);
+                
+                // Fill with transparent color
+                ctx.fillStyle = color + '33';
+                ctx.fillRect(box.x, box.y, box.width, box.height);
+                
+                // Draw label
+                ctx.fillStyle = color;
+                ctx.font = 'bold 14px Arial';
+                ctx.textAlign = 'left';
+                const labelText = box.label || `Box ${index + 1}`;
+                const textWidth = ctx.measureText(labelText).width;
+                ctx.fillStyle = color;
+                ctx.fillRect(box.x, box.y - 20, textWidth + 10, 20);
+                ctx.fillStyle = '#fff';
+                ctx.fillText(labelText, box.x + 5, box.y - 5);
+                
+                // Draw resize handles if selected
+                if (isSelected) {
+                    drawResizeHandles(box, color);
+                }
+            });
+            
+            updateBoxList();
+            updateJsonOutput();
+        }
+        
+        // Draw resize handles
+        function drawResizeHandles(box, color) {
+            const handles = getResizeHandles(box);
+            ctx.fillStyle = color;
+            
+            for (let key in handles) {
+                const h = handles[key];
+                ctx.fillRect(h.x - HANDLE_SIZE/2, h.y - HANDLE_SIZE/2, HANDLE_SIZE, HANDLE_SIZE);
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(h.x - HANDLE_SIZE/2, h.y - HANDLE_SIZE/2, HANDLE_SIZE, HANDLE_SIZE);
+            }
+        }
+        
+        // Get resize handle positions
+        function getResizeHandles(box) {
+            return {
+                'nw': { x: box.x, y: box.y },
+                'ne': { x: box.x + box.width, y: box.y },
+                'sw': { x: box.x, y: box.y + box.height },
+                'se': { x: box.x + box.width, y: box.y + box.height },
+                'n': { x: box.x + box.width/2, y: box.y },
+                's': { x: box.x + box.width/2, y: box.y + box.height },
+                'w': { x: box.x, y: box.y + box.height/2 },
+                'e': { x: box.x + box.width, y: box.y + box.height/2 }
+            };
+        }
+        
+        // Check if point is on a resize handle
+        function getHandleAtPoint(box, x, y) {
+            const handles = getResizeHandles(box);
+            for (let key in handles) {
+                const h = handles[key];
+                if (Math.abs(x - h.x) < HANDLE_SIZE && Math.abs(y - h.y) < HANDLE_SIZE) {
+                    return key;
+                }
+            }
+            return null;
+        }
+        
+        // Check if point is inside box
+        function isPointInBox(box, x, y) {
+            return x >= box.x && x <= box.x + box.width &&
+                   y >= box.y && y <= box.y + box.height;
+        }
+        
+        // Get box at point
+        function getBoxAtPoint(x, y) {
+            // Check in reverse order (top-most first)
+            for (let i = boxes.length - 1; i >= 0; i--) {
+                if (isPointInBox(boxes[i], x, y)) {
+                    return boxes[i];
+                }
+            }
+            return null;
+        }
+        
+        // Mouse events
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Check for resize handle first
+            if (selectedBox) {
+                const handle = getHandleAtPoint(selectedBox, x, y);
+                if (handle) {
+                    isResizing = true;
+                    resizeHandle = handle;
+                    return;
+                }
+            }
+            
+            // Check for box selection/dragging
+            const clickedBox = getBoxAtPoint(x, y);
+            if (clickedBox) {
+                selectedBox = clickedBox;
+                isDragging = true;
+                dragOffset.x = x - clickedBox.x;
+                dragOffset.y = y - clickedBox.y;
+            } else {
+                selectedBox = null;
+            }
+            
+            draw();
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            // Update cursor
+            if (selectedBox) {
+                const handle = getHandleAtPoint(selectedBox, x, y);
+                if (handle) {
+                    const cursors = {
+                        'nw': 'nw-resize', 'ne': 'ne-resize',
+                        'sw': 'sw-resize', 'se': 'se-resize',
+                        'n': 'n-resize', 's': 's-resize',
+                        'w': 'w-resize', 'e': 'e-resize'
+                    };
+                    canvas.style.cursor = cursors[handle];
+                } else if (isPointInBox(selectedBox, x, y)) {
+                    canvas.style.cursor = 'move';
+                } else {
+                    canvas.style.cursor = 'crosshair';
+                }
+            } else {
+                canvas.style.cursor = getBoxAtPoint(x, y) ? 'move' : 'crosshair';
+            }
+            
+            if (isDragging && selectedBox) {
+                selectedBox.x = Math.max(0, Math.min(canvas.width - selectedBox.width, x - dragOffset.x));
+                selectedBox.y = Math.max(0, Math.min(canvas.height - selectedBox.height, y - dragOffset.y));
+                draw();
+            }
+            
+            if (isResizing && selectedBox) {
+                resizeBox(selectedBox, resizeHandle, x, y);
+                draw();
+            }
+        });
+        
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+            isResizing = false;
+            resizeHandle = null;
+        });
+        
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+            isResizing = false;
+        });
+        
+        // Resize box based on handle
+        function resizeBox(box, handle, x, y) {
+            const minSize = 20;
+            
+            switch(handle) {
+                case 'se':
+                    box.width = Math.max(minSize, x - box.x);
+                    box.height = Math.max(minSize, y - box.y);
+                    break;
+                case 'sw':
+                    const newWidthSW = box.x + box.width - x;
+                    if (newWidthSW >= minSize) {
+                        box.x = x;
+                        box.width = newWidthSW;
+                    }
+                    box.height = Math.max(minSize, y - box.y);
+                    break;
+                case 'ne':
+                    box.width = Math.max(minSize, x - box.x);
+                    const newHeightNE = box.y + box.height - y;
+                    if (newHeightNE >= minSize) {
+                        box.y = y;
+                        box.height = newHeightNE;
+                    }
+                    break;
+                case 'nw':
+                    const newWidthNW = box.x + box.width - x;
+                    const newHeightNW = box.y + box.height - y;
+                    if (newWidthNW >= minSize) {
+                        box.x = x;
+                        box.width = newWidthNW;
+                    }
+                    if (newHeightNW >= minSize) {
+                        box.y = y;
+                        box.height = newHeightNW;
+                    }
+                    break;
+                case 'n':
+                    const newHeightN = box.y + box.height - y;
+                    if (newHeightN >= minSize) {
+                        box.y = y;
+                        box.height = newHeightN;
+                    }
+                    break;
+                case 's':
+                    box.height = Math.max(minSize, y - box.y);
+                    break;
+                case 'w':
+                    const newWidthW = box.x + box.width - x;
+                    if (newWidthW >= minSize) {
+                        box.x = x;
+                        box.width = newWidthW;
+                    }
+                    break;
+                case 'e':
+                    box.width = Math.max(minSize, x - box.x);
+                    break;
+            }
+        }
+        
+        // Keyboard events
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Delete' && selectedBox) {
+                deleteSelectedBox();
+            }
+        });
+        
+        // Add box
+        document.getElementById('addBox').addEventListener('click', () => {
+            const newBox = {
+                x: 50 + boxes.length * 20,
+                y: 50 + boxes.length * 20,
+                width: 100,
+                height: 80,
+                label: prompt('输入标签名称:', 'object') || 'object',
+                category_id: boxes.length + 1
+            };
+            boxes.push(newBox);
+            selectedBox = newBox;
+            draw();
+        });
+        
+        // Delete selected box
+        function deleteSelectedBox() {
+            if (selectedBox) {
+                const index = boxes.indexOf(selectedBox);
+                if (index > -1) {
+                    boxes.splice(index, 1);
+                    selectedBox = null;
+                    draw();
+                }
+            }
+        }
+        
+        document.getElementById('deleteBox').addEventListener('click', deleteSelectedBox);
+        
+        // Save JSON
+        document.getElementById('saveJson').addEventListener('click', () => {
+            const output = {
+                categories_mapping: categoriesMap,
+                boxes: boxes.map(box => ({
+                    category_id: box.category_id,
+                    label: box.label,
+                    bbox: [box.x, box.y, box.width, box.height]
+                }))
+            };
+            
+            const blob = new Blob([JSON.stringify(output, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'edited_layout.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+        
+        // Load JSON
+        document.getElementById('jsonFile').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    try {
+                        const data = JSON.parse(event.target.result);
+                        categoriesMap = data.categories_mapping || {};
+                        boxes = [];
+                        
+                        if (data.boxes) {
+                            data.boxes.forEach(box => {
+                                boxes.push({
+                                    x: box.bbox[0],
+                                    y: box.bbox[1],
+                                    width: box.bbox[2],
+                                    height: box.bbox[3],
+                                    label: box.label,
+                                    category_id: box.category_id
+                                });
+                            });
+                        }
+                        
+                        selectedBox = null;
+                        draw();
+                        alert('JSON 加载成功！');
+                    } catch (err) {
+                        alert('JSON 解析错误: ' + err.message);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+        
+        // Load Image
+        document.getElementById('imageFile').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        backgroundImage = img;
+                        // Resize canvas to fit image
+                        const maxWidth = 800;
+                        const maxHeight = 600;
+                        let width = img.width;
+                        let height = img.height;
+                        
+                        if (width > maxWidth) {
+                            height = height * (maxWidth / width);
+                            width = maxWidth;
+                        }
+                        if (height > maxHeight) {
+                            width = width * (maxHeight / height);
+                            height = maxHeight;
+                        }
+                        
+                        canvas.width = width;
+                        canvas.height = height;
+                        draw();
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // Update box list in sidebar
+        function updateBoxList() {
+            const listEl = document.getElementById('boxList');
+            listEl.innerHTML = '';
+            
+            boxes.forEach((box, index) => {
+                const item = document.createElement('div');
+                item.className = 'box-item' + (box === selectedBox ? ' selected' : '');
+                item.innerHTML = `
+                    <button class="delete-btn" onclick="deleteBoxByIndex(${index})">删除</button>
+                    <div class="label">${box.label || 'Box ' + (index + 1)}</div>
+                    <div class="coords">
+                        X: ${Math.round(box.x)}, Y: ${Math.round(box.y)}<br>
+                        W: ${Math.round(box.width)}, H: ${Math.round(box.height)}
+                    </div>
+                `;
+                item.addEventListener('click', (e) => {
+                    if (!e.target.classList.contains('delete-btn')) {
+                        selectedBox = box;
+                        draw();
+                    }
+                });
+                listEl.appendChild(item);
+            });
+        }
+        
+        // Delete box by index (for sidebar buttons)
+        window.deleteBoxByIndex = function(index) {
+            if (boxes[index] === selectedBox) {
+                selectedBox = null;
+            }
+            boxes.splice(index, 1);
+            draw();
+        };
+        
+        // Update JSON output
+        function updateJsonOutput() {
+            const output = {
+                boxes: boxes.map(box => ({
+                    category_id: box.category_id,
+                    label: box.label,
+                    bbox: [Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)]
+                }))
+            };
+            document.getElementById('jsonOutput').value = JSON.stringify(output, null, 2);
+        }
+        
+        // Initialize
+        initCanvas();
+    </script>
+</body>
+</html>
